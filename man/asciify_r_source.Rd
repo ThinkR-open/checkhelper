@@ -20,7 +20,9 @@ string literals (so they remain semantically equivalent and CRAN-safe);
 \code{Latin-ASCII} transliteration (drops diacritics, e.g. an accented
 \code{e} becomes plain \code{e}) inside comments and roxygen blocks (where
 escapes would not be interpreted).
-\item \code{"escape"}: force \verb{\\\\uXXXX} escape on every non-identifier token.
+\item \code{"escape"}: \verb{\\\\uXXXX} escape inside string literals (\code{STR_CONST});
+comments and roxygen blocks are left untouched because R escapes are
+not interpreted there and \code{R CMD check} does not flag comments.
 \item \code{"translit"}: force ASCII transliteration on every non-identifier token.
 \item \code{"report"}: rewrite nothing, just return the input unchanged. Useful
 in conjunction with \code{\link[=find_nonascii_tokens]{find_nonascii_tokens()}} for a dry run.

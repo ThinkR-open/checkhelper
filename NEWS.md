@@ -2,6 +2,10 @@
 
 ## Bug fixes
 
+- `fix_ascii(strategy = "escape")` and `asciify_r_source(strategy = "escape")`
+  no longer escape non-ASCII characters inside comments and roxygen2 blocks,
+  preventing literal `\uXXXX` escapes from corrupting generated `.Rd`
+  documentation and leaving comment-only files unchanged. Closes #134.
 - `fix_globals(write = TRUE)` no longer flattens the per-function
   `# <fun>:` grouping comments of an existing `R/globals.R` when a
   second run has nothing new to declare. When R CMD check surfaces
