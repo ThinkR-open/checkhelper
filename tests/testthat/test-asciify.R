@@ -114,6 +114,61 @@ test_that("asciify_r_source applies the per-token policy in mixed contexts", {
   expect_match(out, "\\u00e9j\\u00e0", fixed = TRUE)
 })
 
+test_that("asciify_r_source(strategy = 'escape') leaves comments and roxygen untouched", {
+  src <- paste0(
+    "#' Cr\u00e9er le tableau de contr\u00f4le\n",
+    "#'\n",
+    "#' @return df\n",
+    "#' @export\n",
+    "creer <- function() {\n",
+    "  # commentaire accentu\u00e9\n",
+    "  \"d\u00e9j\u00e0\"\n",
+    "}\n"
+  )
+  out <- asciify_r_source(src, strategy = "escape")
+  expect_match(out, "#' Cr\u00e9er le tableau de contr\u00f4le", fixed = TRUE)
+  expect_match(out, "# commentaire accentu\u00e9", fixed = TRUE)
+  expect_match(out, "\"d\\u00e9j\\u00e0\"", fixed = TRUE)
+  expect_false(grepl("\\\\u00e9er", out))
+})
+
+test_that("fix_ascii(strategy = 'escape') skips comment-only files and preserves roxygen", {
+  pkg_path <- tempfile(pattern = "asciify-escape-")
+  dir.create(file.path(pkg_path, "R"), recursive = TRUE)
+  on.exit(unlink(pkg_path, recursive = TRUE), add = TRUE)
+  writeLines(c("Package: demo", "Version: 0.0.1"),
+             file.path(pkg_path, "DESCRIPTION"))
+
+  roxy_only <- c(
+    "#' Cr\u00e9er le tableau de contr\u00f4le",
+    "#'",
+    "#' @return df",
+    "#' @export",
+    "creer <- function() data.frame()"
+  )
+  f_roxy <- file.path(pkg_path, "R", "creer.R")
+  writeLines(roxy_only, f_roxy, useBytes = FALSE)
+
+  mixed <- c(
+    "#' Titre accentu\u00e9",
+    "f <- function() \"caf\u00e9\""
+  )
+  f_mixed <- file.path(pkg_path, "R", "mixed.R")
+  writeLines(mixed, f_mixed, useBytes = FALSE)
+
+  res <- suppressMessages(
+    fix_ascii(pkg = pkg_path, scope = "R", strategy = "escape", dry_run = FALSE)
+  )
+
+  expect_false(res$changed[basename(res$path) == "creer.R"])
+  expect_true(res$changed[basename(res$path) == "mixed.R"])
+  expect_identical(readLines(f_roxy, encoding = "UTF-8"), roxy_only)
+
+  mixed_after <- readLines(f_mixed, encoding = "UTF-8")
+  expect_identical(mixed_after[1L], "#' Titre accentu\u00e9")
+  expect_match(mixed_after[2L], "caf\\u00e9", fixed = TRUE)
+})
+
 test_that("asciify_r_source preserves a trailing newline", {
   src <- 'x <- "\u00e9"\n'
   out <- asciify_r_source(src)

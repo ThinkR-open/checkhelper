@@ -133,6 +133,10 @@ rewrite_nonascii_token <- function(text, token, strategy) {
   if (strategy == "escape") {
     if (token == "STR_CONST") {
       escape_str_const(text)
+    } else if (token == "COMMENT") {
+      # Comments and roxygen blocks do not interpret \uXXXX escapes; leaving
+      # them untouched avoids corrupting documentation and matches R CMD check.
+      text
     } else {
       escape_chars_only(text)
     }
@@ -212,7 +216,9 @@ escape_str_const <- function(text) {
 #'     `Latin-ASCII` transliteration (drops diacritics, e.g. an accented
 #'     `e` becomes plain `e`) inside comments and roxygen blocks (where
 #'     escapes would not be interpreted).
-#'   * `"escape"`: force `\\uXXXX` escape on every non-identifier token.
+#'   * `"escape"`: `\\uXXXX` escape inside string literals (`STR_CONST`);
+#'     comments and roxygen blocks are left untouched because R escapes are
+#'     not interpreted there and `R CMD check` does not flag comments.
 #'   * `"translit"`: force ASCII transliteration on every non-identifier token.
 #'   * `"report"`: rewrite nothing, just return the input unchanged. Useful
 #'     in conjunction with [find_nonascii_tokens()] for a dry run.
@@ -268,6 +274,9 @@ asciify_r_source <- function(text,
   }
 
   pd <- pd[!pd$is_identifier, , drop = FALSE]
+  if (strategy == "escape") {
+    pd <- pd[pd$token != "COMMENT", , drop = FALSE]
+  }
   if (!nrow(pd) || strategy == "report") { return(text) }
 
   # Process tokens from end to start so earlier byte/char offsets stay valid.
